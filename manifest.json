@@ -1,0 +1,9 @@
+{
+  "name": "KerjaTrack - Absensi & Gaji",
+  "short_name": "KerjaTrack",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "description": "Aplikasi absensi pekerja harian, kerja di luar, borongan, dan perhitungan gaji otomatis."
+}
