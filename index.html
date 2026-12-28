@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KerjaTrack — Absensi Pekerja Harian, Luar & Borongan</title>
-  <meta name="description" content="Aplikasi absensi pekerja otomatis harian, kerja di luar, borongan, dan perhitungan gaji lengkap." />
+  <title>KerjaTrack — Absensi Pekerja &amp; Penggajian (PWA)</title>
+  <meta name="description" content="Aplikasi absensi pekerja harian, kerja di luar, borongan, tunjangan, BPJS, pajak, dan perhitungan gaji otomatis." />
   <meta name="theme-color" content="#0f766e" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon-192.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-192.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
@@ -20,6 +22,9 @@
         <p class="text-xs text-slate-300">Absensi Harian, Kerja di Luar, Borongan &amp; Penggajian Otomatis</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <button id="btnInstall" onclick="installPWA()" class="hidden bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold px-3 py-2 rounded-lg transition">
+          Install Aplikasi
+        </button>
         <button onclick="syncFromSheets()" id="btnSync" class="bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
           Sinkron Sheets
         </button>
@@ -41,9 +46,24 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-    <!-- DASHBOARD -->
+    <div id="iosHint" class="hidden bg-teal-50 border border-teal-200 text-teal-900 text-xs rounded-xl p-3">
+      Di iPhone/Safari: ketuk tombol <strong>Share</strong> lalu pilih <strong>Add to Home Screen</strong> untuk menginstal KerjaTrack.
+    </div>
+
     <section id="tab-dashboard" class="tab-panel space-y-6">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="kpiCards"></div>
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800">Ringkasan Hari Ini</h2>
+          <p class="text-xs text-slate-500">Pilih tanggal untuk melihat pekerja hadir &amp; estimasi gaji/borongan hari tersebut.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="dashTanggal" class="text-xs font-semibold text-slate-600">Tanggal:</label>
+          <input type="date" id="dashTanggal" onchange="renderAll()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-3 gap-4" id="kpiCards"></div>
+
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
         <h2 class="text-base font-bold text-slate-800 mb-3">Aksi Cepat</h2>
         <div class="flex flex-wrap gap-2">
@@ -55,7 +75,6 @@
       </div>
     </section>
 
-    <!-- DATA PEKERJA -->
     <section id="tab-pekerja" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
         <h2 class="text-base font-bold mb-4">Tambah / Edit Pekerja</h2>
@@ -98,7 +117,6 @@
       </div>
     </section>
 
-    <!-- ABSENSI HARIAN -->
     <section id="tab-absensi" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
@@ -121,7 +139,6 @@
       </div>
     </section>
 
-    <!-- BORONGAN -->
     <section id="tab-borongan" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
         <h2 class="text-base font-bold mb-3">Input Kerja Borongan</h2>
@@ -155,7 +172,6 @@
       </div>
     </section>
 
-    <!-- KASBON -->
     <section id="tab-kasbon" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
         <h2 class="text-base font-bold mb-3">Input Kasbon / Potongan</h2>
@@ -185,7 +201,6 @@
       </div>
     </section>
 
-    <!-- REKAP GAJI -->
     <section id="tab-gaji" class="tab-panel hidden space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-bold text-slate-800">Rekap Gaji Otomatis</h2>
@@ -216,7 +231,6 @@
       </div>
     </section>
 
-    <!-- PENGATURAN -->
     <section id="tab-pengaturan" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
         <h2 class="text-base font-bold">Pengaturan Tarif &amp; Google Sheets</h2>
@@ -252,6 +266,27 @@
   </main>
 
   <script>
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('btnInstall').classList.remove('hidden');
+    });
+    async function installPWA() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('btnInstall').classList.add('hidden');
+    }
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    if (isIos && !isStandalone) document.getElementById('iosHint').classList.remove('hidden');
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+
     const fmt = n => "Rp" + Math.round(n || 0).toLocaleString("id-ID");
     const today = new Date().toISOString().slice(0, 10);
 
@@ -321,18 +356,61 @@
       });
     }
 
+    function hitungRingkasanHari(tgl) {
+      const absHari = state.absensi.filter(a => a.tanggal === tgl);
+      const hadirIds = new Set();
+      let gajiHadirHariIni = 0;
+
+      absHari.forEach(a => {
+        if (!["Hadir", "Luar", "Setengah"].includes(a.status)) return;
+        const p = state.pekerja.find(x => x.id === a.idPekerja);
+        if (!p) return;
+        hadirIds.add(p.id);
+
+        let upah = 0;
+        if (a.status === "Hadir") upah = Number(p.upah || 0);
+        else if (a.status === "Luar") upah = Number(p.upahLuar || p.upah || 0);
+        else if (a.status === "Setengah") upah = Number(p.upah || 0) * 0.5;
+
+        const lembur = Number(a.lembur || 0) * Number(state.cfg.lembur || 0);
+        const tunjHari = (a.status === "Hadir" || a.status === "Luar")
+          ? Number(state.cfg.makan || 0) + Number(state.cfg.jamu || 0) + Number(state.cfg.transport || 0)
+          : 0;
+        gajiHadirHariIni += upah + lembur + tunjHari;
+      });
+
+      const borongHari = state.borongan.filter(b => b.tanggal === tgl);
+      const totalBoronganHariIni = borongHari.reduce((s, b) => s + Number(b.total || 0), 0);
+      borongHari.forEach(b => hadirIds.add(b.idPekerja));
+
+      return {
+        totalHadirHariIni: hadirIds.size,
+        gajiHadirHariIni,
+        totalBoronganHariIni,
+        totalGajiDanBoronganHariIni: gajiHadirHariIni + totalBoronganHariIni
+      };
+    }
+
     function renderAll() {
+      const dashTgl = document.getElementById("dashTanggal").value || today;
+      const hari = hitungRingkasanHari(dashTgl);
       const rekap = hitungGaji();
       const totalBersih = rekap.reduce((s, r) => s + r.bersih, 0);
-      const totalHadir = rekap.reduce((s, r) => s + r.hadir + r.luar, 0);
-      const totalBorong = rekap.reduce((s, r) => s + r.borongan, 0);
+      const totalBorongPeriode = rekap.reduce((s, r) => s + r.borongan, 0);
 
       document.getElementById("kpiCards").innerHTML = [
-        ["Total Pekerja", state.pekerja.length + " Orang"],
-        ["Hari Hadir & Luar", totalHadir + " Hari"],
-        ["Total Borongan", fmt(totalBorong)],
-        ["Total Gaji Bersih", fmt(totalBersih)]
-      ].map(([l, v]) => `<div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"><div class="text-xs font-semibold text-slate-500 uppercase">${l}</div><div class="text-xl font-bold text-teal-700 mt-1">${v}</div></div>`).join("");
+        ["Hadir Hari Ini", hari.totalHadirHariIni + " Pekerja", "Absensi & borongan " + dashTgl],
+        ["Gaji Hadir Hari Ini", fmt(hari.gajiHadirHariIni), "Upah + lembur + tunjangan harian"],
+        ["Borongan Hari Ini", fmt(hari.totalBoronganHariIni), "Total upah borongan " + dashTgl],
+        ["Total Gaji + Borongan Hari Ini", fmt(hari.totalGajiDanBoronganHariIni), "Gabungan hadir & borongan hari ini"],
+        ["Total Borongan (Periode)", fmt(totalBorongPeriode), "Akumulasi seluruh borongan"],
+        ["Total Gaji Bersih (Periode)", fmt(totalBersih), "Setelah BPJS, pajak & kasbon"]
+      ].map(([l, v, sub]) => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500 uppercase">${l}</div>
+          <div class="text-xl font-bold text-teal-700 mt-1">${v}</div>
+          <div class="text-[11px] text-slate-400 mt-1">${sub}</div>
+        </div>`).join("");
 
       document.getElementById("tblPekerja").innerHTML = state.pekerja.map((p, i) => `
         <tr class="hover:bg-slate-50">
@@ -508,6 +586,7 @@
       a.click();
     }
 
+    document.getElementById("dashTanggal").value = today;
     document.getElementById("absenTanggal").value = today;
     document.getElementById("bTanggal").value = today;
     document.getElementById("kTanggal").value = today;
